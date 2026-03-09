@@ -1,0 +1,55 @@
+import React, { useEffect } from 'react';
+import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from 'reactflow';
+import 'reactflow/dist/style.css';
+import { useStore, TraceStep } from './store';
+
+const Flow = () => {
+  const { nodes, edges, addTraceStep } = useStore();
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const traceData = event.data;
+      
+      // Handle the CLEAR command
+      if (traceData && traceData.type === 'CLEAR') {
+        useStore.getState().clearTrace();
+        return;
+      }
+      
+      if (traceData && traceData.status) {
+        addTraceStep(traceData as TraceStep);
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [addTraceStep]);
+
+  useEffect(() => {
+    // Automatically center and zoom to fit whenever nodes change
+    // Wrapped in setTimeout to ensure React has rendered the new nodes to the DOM
+    if (nodes.length > 0) {
+      setTimeout(() => {
+        fitView({ padding: 0.2, duration: 800 });
+      }, 50);
+    }
+  }, [nodes, fitView]);
+
+  return (
+    <div style={{ height: '100vh', width: '100vw' }}>
+      <ReactFlow nodes={nodes} edges={edges}>
+        <Background />
+        <Controls />
+      </ReactFlow>
+    </div>
+  );
+};
+
+const App = () => (
+  <ReactFlowProvider>
+    <Flow />
+  </ReactFlowProvider>
+);
+
+export default App;

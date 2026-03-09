@@ -2,3 +2,7 @@ node_modules
 out
 .vscode
 mock-backend/node_modules
+webview-ui/node_modules
+webview-ui/build
+webview-ui/vite.config.js
+webview-ui/vite.config.js.map

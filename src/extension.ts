@@ -14,8 +14,14 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
             localResourceRoots: [this._extensionUri]
         };
 
-        // Basic HTML waiting screen
-        webviewView.webview.html = this._getHtmlForWebview();
+        const scriptUri = webviewView.webview.asWebviewUri(
+            vscode.Uri.joinPath(this._extensionUri, 'webview-ui', 'build', 'assets', 'index.js')
+        );
+        const styleUri = webviewView.webview.asWebviewUri(
+            vscode.Uri.joinPath(this._extensionUri, 'webview-ui', 'build', 'assets', 'index.css')
+        );
+
+        webviewView.webview.html = this._getHtmlForWebview(scriptUri, styleUri);
     }
 
     public postMessage(data: any) {
@@ -24,32 +30,18 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
         }
     }
 
-    private _getHtmlForWebview() {
+    private _getHtmlForWebview(scriptUri: vscode.Uri, styleUri: vscode.Uri) {
         return `<!DOCTYPE html>
             <html lang="en">
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>Evergreen Trace</title>
-                <style>
-                    body { font-family: var(--vscode-font-family); padding: 10px; }
-                    #output { white-space: pre-wrap; background: var(--vscode-editor-background); padding: 10px; }
-                </style>
+                <link rel="stylesheet" type="text/css" href="${styleUri}">
             </head>
             <body>
-                <h2>Trace Observer</h2>
-                <div id="output">Waiting for traces...</div>
-
-                <script>
-                    const vscode = acquireVsCodeApi();
-                    const output = document.getElementById('output');
-
-                    // Listen for messages from the extension host
-                    window.addEventListener('message', event => {
-                        const message = event.data;
-                        output.innerText = 'Received:\\n' + JSON.stringify(message, null, 2);
-                    });
-                </script>
+                <div id="root"></div>
+                <script type="module" src="${scriptUri}"></script>
             </body>
             </html>`;
     }
