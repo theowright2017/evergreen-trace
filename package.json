@@ -1,0 +1,51 @@
+{
+  "name": "evergreen-trace",
+  "displayName": "Evergreen Trace",
+  "description": "Visual Runtime Lineage via ReactFlow",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:evergreen-trace-sidebar"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "evergreen-trace-explorer",
+          "title": "Evergreen Trace",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "evergreen-trace-explorer": [
+        {
+          "type": "webview",
+          "id": "evergreen-trace-sidebar",
+          "name": "Trace Observer"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "18.x",
+    "@types/vscode": "^1.80.0",
+    "@types/ws": "^8.5.5",
+    "typescript": "^5.1.3"
+  },
+  "dependencies": {
+    "ws": "^8.13.0"
+  }
+}

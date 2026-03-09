@@ -1,0 +1,9 @@
+{
+  "name": "mock-backend",
+  "version": "1.0.0",
+  "description": "Standalone mock backend for Evergreen Trace",
+  "main": "mock-backend.js",
+  "dependencies": {
+    "ws": "^8.13.0"
+  }
+}
