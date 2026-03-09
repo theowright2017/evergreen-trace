@@ -1,10 +1,19 @@
 import * as vscode from 'vscode';
 import * as WebSocket from 'ws';
+import * as path from 'path';
 
 class TraceWebviewProvider implements vscode.WebviewViewProvider {
     private _view?: vscode.WebviewView;
+    private _decorationType: vscode.TextEditorDecorationType;
 
-    constructor(private readonly _extensionUri: vscode.Uri) {}
+    constructor(private readonly _extensionUri: vscode.Uri) {
+        this._decorationType = vscode.window.createTextEditorDecorationType({
+            gutterIconPath: vscode.Uri.joinPath(this._extensionUri, 'media', 'icon.svg'),
+            gutterIconSize: 'contain',
+            isWholeLine: true,
+            backgroundColor: 'rgba(46, 204, 113, 0.1)'
+        });
+    }
 
     public resolveWebviewView(webviewView: vscode.WebviewView) {
         this._view = webviewView;
@@ -22,6 +31,33 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
         );
 
         webviewView.webview.html = this._getHtmlForWebview(scriptUri, styleUri);
+
+        webviewView.webview.onDidReceiveMessage(async (message) => {
+            if (message.command === 'jumpToCode' && message.location) {
+                const { file, line } = message.location;
+                let filePath = file;
+                
+                if (!path.isAbsolute(file) && vscode.workspace.workspaceFolders) {
+                    filePath = path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, file);
+                }
+
+                try {
+                    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+                    const editor = await vscode.window.showTextDocument(document);
+                    
+                    const lineIndex = Math.max(0, line - 1);
+                    const range = new vscode.Range(lineIndex, 0, lineIndex, 0);
+                    
+                    editor.selection = new vscode.Selection(lineIndex, 0, lineIndex, 0);
+                    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+                    
+                    // Clear existing decorations and set new one
+                    editor.setDecorations(this._decorationType, [range]);
+                } catch (err) {
+                    vscode.window.showErrorMessage(`Could not open file: ${filePath}`);
+                }
+            }
+        });
     }
 
     public postMessage(data: any) {
@@ -41,6 +77,9 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
             </head>
             <body>
                 <div id="root"></div>
+                <script>
+                    window.vscode = acquireVsCodeApi();
+                </script>
                 <script type="module" src="${scriptUri}"></script>
             </body>
             </html>`;

@@ -1,29 +1,46 @@
-import React, { useEffect } from 'react';
-import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from 'reactflow';
-import 'reactflow/dist/style.css';
-import { useStore, TraceStep } from './store';
+import React, { useEffect } from "react";
+import ReactFlow, {
+  Background,
+  Controls,
+  ReactFlowProvider,
+  useReactFlow,
+} from "reactflow";
+import "reactflow/dist/style.css";
+import { useStore, TraceStep } from "./store";
 
 const Flow = () => {
   const { nodes, edges, addTraceStep } = useStore();
   const { fitView } = useReactFlow();
 
+  const onNodeClick = (event: React.MouseEvent, node: any) => {
+    // Need to cast window to any to access vscode object
+    console.log("---onNodeClick", node);
+    const vscode = (window as any).vscode;
+    if (vscode && node.data && node.data.location) {
+      vscode.postMessage({
+        command: "jumpToCode",
+        location: node.data.location,
+      });
+    }
+  };
+
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const traceData = event.data;
-      
+
       // Handle the CLEAR command
-      if (traceData && traceData.type === 'CLEAR') {
+      if (traceData && traceData.type === "CLEAR") {
         useStore.getState().clearTrace();
         return;
       }
-      
+
       if (traceData && traceData.status) {
         addTraceStep(traceData as TraceStep);
       }
     };
 
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
   }, [addTraceStep]);
 
   useEffect(() => {
@@ -37,8 +54,8 @@ const Flow = () => {
   }, [nodes, fitView]);
 
   return (
-    <div style={{ height: '100vh', width: '100vw' }}>
-      <ReactFlow nodes={nodes} edges={edges}>
+    <div style={{ height: "100vh", width: "100vw" }}>
+      <ReactFlow nodes={nodes} edges={edges} onNodeClick={onNodeClick}>
         <Background />
         <Controls />
       </ReactFlow>

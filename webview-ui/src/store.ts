@@ -39,8 +39,8 @@ export const useStore = create<TraceStore>((set, get) => ({
       const newNode: Node = {
         id: newNodeId,
         position,
-        data: { label: step.stepName, payload: step.payload, status: step.status },
-        style: step.status === 'FAILED' ? { backgroundColor: '#fee2e2' } : {},
+        data: { label: step.stepName, payload: step.payload, status: step.status, location: step.location },
+        style: step.status === 'FAILED' ? { backgroundColor: '#fee2e2', cursor: 'pointer' } : { cursor: 'pointer' },
       };
 
       const filteredNodes = state.nodes.filter(n => n.id !== newNodeId);
