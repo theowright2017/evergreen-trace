@@ -10,7 +10,8 @@
     "Other"
   ],
   "activationEvents": [
-    "onView:evergreen-trace-sidebar"
+    "onView:evergreen-trace-sidebar",
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {

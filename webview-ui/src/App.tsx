@@ -35,6 +35,7 @@ const Flow = () => {
       }
 
       if (traceData && traceData.type === "GHOST_NODES") {
+        console.log("RECEIVED GHOST NODES IN APP.TSX!", traceData.nodes);
         setGhostNodes(traceData.nodes as GhostNodePayload[]);
         return;
       }
@@ -59,7 +60,12 @@ const Flow = () => {
   }, [nodes, fitView]);
 
   return (
-    <div style={{ height: "100vh", width: "100vw" }}>
+    <div style={{ height: "100vh", width: "100vw", display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'absolute', top: 0, left: 0, zIndex: 100, background: 'rgba(0,0,0,0.8)', color: 'white', padding: '10px', fontSize: '12px', maxHeight: '200px', overflow: 'auto' }}>
+        <strong>DEBUG STATE:</strong><br/>
+        Total Nodes: {nodes.length}<br/>
+        Names: {nodes.map(n => n.id).join(', ')}<br/>
+      </div>
       <ReactFlow nodes={nodes} edges={edges} onNodeClick={onNodeClick}>
         <Background />
         <Controls />

@@ -64,6 +64,7 @@ function sanitizePayload(obj: any, maxDepth = 3): any {
 }
 
 function sendTelemetry(payload: any) {
+  console.log("TELEMETRY EMITTED:", payload.stepName, payload.status);
   if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
   
   try {

@@ -2,9 +2,11 @@
   "name": "mock-backend",
   "version": "1.0.0",
   "description": "Standalone mock backend for Evergreen Trace",
+  "type": "module",
   "main": "mock-backend.js",
   "dependencies": {
     "@babel/core": "^7.29.0",
-    "ws": "^8.13.0"
+    "ws": "^8.13.0",
+    "evergreen-sdk": "file:../packages/evergreen-sdk"
   }
 }
