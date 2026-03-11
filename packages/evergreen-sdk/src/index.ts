@@ -101,6 +101,87 @@ export const evergreen = {
     return traceStorage.run({ jobId }, fn);
   },
 
+  async __autoStep<T>(name: string, location: { file: string, line: number }, fn: () => T | Promise<T>, options?: StepOptions): Promise<T> {
+    const store = traceStorage.getStore();
+    
+    // If no context, just execute the function normally without tracing
+    if (!store) {
+      return await fn();
+    }
+
+    const { jobId, previousStep } = store;
+    
+    const timestamp = Date.now();
+    const startTime = process.hrtime.bigint();
+
+    // Emit NODE_STARTED
+    sendTelemetry({
+      event: 'NODE_STARTED',
+      status: 'PENDING',
+      jobId,
+      stepName: name,
+      previousStep,
+      location,
+      timestamp
+    });
+
+    // We must ensure subsequent nested steps know this step is their parent.
+    // To do this, we run the inner function in a nested context.
+    const newContext = { ...store, previousStep: name };
+    
+    try {
+      // Execute the business logic within the new nested context
+      const result = await traceStorage.run(newContext, async () => {
+        return await fn();
+      });
+
+      const endTime = process.hrtime.bigint();
+      const durationMs = Number(endTime - startTime) / 1000000;
+
+      // Emit NODE_COMPLETED
+      sendTelemetry({
+        event: 'NODE_COMPLETED',
+        status: 'SUCCESS',
+        jobId,
+        stepName: name,
+        previousStep,
+        payload: { input: sanitizePayload(options?.input), output: sanitizePayload(result) },
+        context: {
+          input: sanitizePayload(options?.input),
+          output: sanitizePayload(result),
+          duration: durationMs
+        },
+        location,
+        timestamp: Date.now()
+      });
+
+      return result;
+    } catch (error) {
+      const endTime = process.hrtime.bigint();
+      const durationMs = Number(endTime - startTime) / 1000000;
+
+      // Emit NODE_FAILED
+      sendTelemetry({
+        event: 'NODE_FAILED',
+        status: 'FAILED',
+        jobId,
+        stepName: name,
+        previousStep,
+        payload: { input: sanitizePayload(options?.input), error: sanitizePayload(error) },
+        context: {
+          input: sanitizePayload(options?.input),
+          error: sanitizePayload(error),
+          duration: durationMs
+        },
+        location,
+        timestamp: Date.now()
+      });
+
+      // Re-throw so backend logic behaves normally
+      throw error;
+    }
+  },
+
   async step<T>(name: string, fn: () => T | Promise<T>, options?: StepOptions): Promise<T> {
     const store = traceStorage.getStore();
     

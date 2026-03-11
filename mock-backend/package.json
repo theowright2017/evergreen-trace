@@ -4,6 +4,7 @@
   "description": "Standalone mock backend for Evergreen Trace",
   "main": "mock-backend.js",
   "dependencies": {
+    "@babel/core": "^7.29.0",
     "ws": "^8.13.0"
   }
 }

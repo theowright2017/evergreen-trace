@@ -1,118 +1,121 @@
-# A. The Backend SDK (`evergreen-sdk.ts`)
+To achieve the "set and forget" experience described in the spec, the most robust and standard approach is to build a **Babel Plugin**. Babel is the underlying AST (Abstract Syntax Tree) parser for many build tools (including Vite, Next.js, and standard Webpack setups), making a Babel plugin highly portable.
 
-### Step 1: SDK Project Setup & Configuration
+### **1. Project Setup**
 
-The SDK needs to be an independent, importable module (or npm package) that Node.js applications can use to send telemetry.
+We will create a new package alongside the SDK for the compiler plugin.
 
-**Scaffold the SDK:**
+1. **Create the Package:** Create packages/evergreen-babel-plugin.
 
-- Create a new directory for the SDK (e.g., `packages/evergreen-sdk` or simply an `sdk` folder if using a basic structure).
-- Initialize a `package.json` (`npm init -y`) and install dependencies: `npm install ws` and `npm install -D typescript @types/ws @types/node`.
-- Configure `tsconfig.json` to compile to CommonJS/ESM so it can be easily imported by standard Node.js backends.
+1. **Initialize:** Run npm init -y and install the necessary Babel dependencies:
 
-### Step 2: Establish `AsyncLocalStorage` (The Context Manager)
+- npm install --save-dev @babel/core @babel/types typescript @types/node
 
-To avoid manual "prop drilling" of the `jobId` through every function call, we will use Node's native `AsyncLocalStorage`.
+1. **TypeScript Config:** Set up a tsconfig.json to compile the plugin to standard CommonJS (since Babel configurations usually expect CJS modules).
 
-**Create the Storage Context:**
+### **2. The Babel Plugin Architecture**
 
-- Import `AsyncLocalStorage` from `node:async_hooks`.
-- Define a strongly-typed context interface:
-  ```typescript
-  interface EvergreenContext {
-    jobId: string;
-    previousStep?: string;
-  }
-  ```
-- Initialize the storage: `const traceStorage = new AsyncLocalStorage<EvergreenContext>();`
+A Babel plugin is essentially a "Visitor" object that listens for specific types of AST nodes as Babel parses a file.
 
-**Implement `evergreen.run(jobId, fn)`:**
+We need to target three specific Node types to catch all function variations:
 
-- Create the entry-point method that initializes the context for a specific job.
-- Inside `run`, call `traceStorage.run({ jobId }, fn)`. This guarantees that any asynchronous code executed inside `fn` will have access to this `jobId`.
+1. FunctionDeclaration (e.g., async function processData() {})
 
-### Step 3: Implement Telemetry Transport (WebSocket)
+1. FunctionExpression (e.g., const processData = async function() {})
 
-The SDK needs a non-blocking way to blast telemetry over to the VS Code Extension.
+1. ArrowFunctionExpression (e.g., const processData = async () => {})
 
-**The "Fire and Forget" WebSocket:**
+### **3. AST Transformation Logic**
 
-- Establish a singleton WebSocket connection to `ws://localhost:3000` (the VS Code Extension hub).
-- Implement a robust queuing or silent-fail mechanism. If the WebSocket is disconnected (e.g., the developer closed VS Code), the SDK should catch the error silently and never crash the main backend process.
+For every function node the visitor encounters, the plugin will perform the following steps:
 
-**Data Sanitization (Depth Limiter):**
+**Step A: Filter for Targets**
 
-- Write a helper function `sanitizePayload(obj, maxDepth = 3)`.
-- This function must parse inputs/outputs and safely stringify them, stripping out circular references and truncating massive nested objects so the WebSocket isn't overwhelmed.
+- Check if the function is async (using node.async === true).
 
-### Step 4: Implement `evergreen.step(name, fn, options)`
+- *Optional:* Check if it has an export modifier, depending on how aggressive you want the auto-instrumentation to be.
 
-This is the core wrapper that developers will use to trace their business logic.
+**Step B: Extract Metadata Statically**
 
-**Context Extraction & Location Parsing:**
+Instead of the SDK guessing where it is at runtime, the compiler reads this at build time:
 
-- Inside `step()`, retrieve the current context using `traceStorage.getStore()`. If no context exists, fallback gracefully (execute `fn` without tracing).
-- Capture the location: Generate a throwaway error (`new Error().stack`), parse the 3rd line of the stack trace using a Regex, and extract the calling `file` and `line` number.
+- **Function Name:** Extract from [node.id.name](http://node.id.name) (for declarations) or traverse up to the parent VariableDeclarator to get the variable name. Fallback to "anonymous".
 
-**Emit `NODE_STARTED`:**
+- **File Path:** Extract from state.file.opts.filename.
 
-- Send the initial telemetry payload via the WebSocket:
-  ```json
-  {
-    "event": "NODE_STARTED",
-    "jobId": "...",
-    "stepName": "...",
-    "location": "...",
-    "timestamp": "..."
-  }
-  ```
+- **Line Number:** Extract from node.loc.start.line.
 
-**Execute the Wrapped Function:**
+**Step C: Auto-Inject the SDK Import**
 
-- Record `startTime = Date.now()`.
-- Update the `AsyncLocalStorage` context to set `previousStep = name`, so nested steps know who called them (enabling the DAG edge mapping).
-- Execute the developer's function `await fn()`.
+To ensure evergreen.__autoStep is available, the plugin should visit the Program node (the top of the file) and automatically inject:
 
-**Emit Completion or Failure:**
+import { evergreen } from 'evergreen-sdk';
 
-- **If successful:** Calculate the duration. Sanitize the output/return value. Emit `NODE_COMPLETED` with the sanitized data context.
-- **If failed (`catch` block):** Serialize the Error object (message, stack trace). Emit `NODE_FAILED`. Re-throw the error so the backend logic behaves normally.
+(It should check if the import already exists to avoid duplicates).
 
----
+**Step D: Rewrite the Function Body**
 
----
+This is the core AST manipulation. The plugin will:
+
+1. Take the existing function body (node.body).
+
+1. Wrap it inside a brand new AST node representing async () => { /* original body */ }.
+
+1. Create an AST node representing the call to evergreen.__autoStep(name, location, wrappedBody).
+
+1. Replace the original function body with return evergreen.__autoStep(...).
+
+### **4. Updating the Backend SDK**
+
+Currently, the SDK (packages/evergreen-sdk/src/index.ts) only exposes step(). We need to add the internal __autoStep method that the compiler will target.
+
+1. Add __autoStep(name: string, location: { file: string, line: number }, fn: () => any) to the evergreen export.
+
+1. The implementation will be nearly identical to the current step() function, with one major performance improvement: **Remove the new Error().stack logic.**
+
+1. Instead, it will directly use the location object passed in by the compiler plugin. This guarantees zero runtime performance hit for extracting stack traces.
+
+### **5. Testing & Verification Plan**
+
+1. **Unit Testing the AST:** We can use @babel/core's transformAsync method in a test script to feed it a raw string of code (e.g., async function test() { return 1; }) and assert that the output string contains the evergreen.__autoStep wrapper.
+
+1. **Integration Test:** Update the mock-backend to run its files through Babel using our local plugin, verifying that normal, unwrapped async functions emit NODE_STARTED and NODE_COMPLETED telemetry automatically.
 
 ---
 
-# LOGS
+**Example of the Transformation Goal:**
 
-### Step 1
+*Developer writes:*
 
-1. Created the Workspace:
-   Created a new packages/evergreen-sdk folder at the root of your project to act as the standalone Node.js telemetry package.
-2. Configured the Project (package.json & tsconfig.json):
+*// mock-backend/worker.ts*
 
-- Initialized the package with ws and standard TypeScript dependencies.
-- Configured tsconfig.json to compile to a clean CommonJS/ESM format out to a dist/ directory so it's fully compatible with any Node.js environment.
+export async function processPayment(*amount*: number) {
 
-3. Implemented the Core SDK (src/index.ts):
+  const tax = amount * 0.2;
 
-- AsyncLocalStorage: Configured a traceStorage context to pass the jobId across asynchronous operations invisibly.
-- The Hub Connection: Implemented the singleton WebSocket (ws://localhost:3000) with a "fire and forget" logic that suppresses errors and guarantees zero-impact on business logic.
-- The Depth Limiter: Implemented sanitizePayload(obj, maxDepth) to safely serialize complex recursive or large objects without crashing the telemetry pipeline.
-  evergreen.run: Implemented the wrapper to initialize the global trace storage context for an incoming task.
-- evergreen.step: Created the core interceptor! It handles extracting the location via Error().stack, records the process.hrtime.bigint() duration, establishes the DAG structure (previousStep), handles child scopes appropriately, and sends the NODE_STARTED, NODE_COMPLETED, and NODE_FAILED telemetry updates.
+  return amount + tax;
 
-4. Compiled the Package:
-   Ran npm run build so the dist/index.js is fully compiled and ready to be imported into any Node backend script.
+}
 
-////////
+*Compiler Plugin outputs (invisibly during build):*
 
-I have successfully tested the new SDK!
-I created a dummy backend script at mock-backend/test-sdk.js that imports the newly compiled evergreen-sdk. It simulates a real backend worker job:
+import { evergreen } from "evergreen-sdk";
 
-1. evergreen.run(jobId, ...) sets up the AsyncLocalStorage context.
-2. The job calls three functions asynchronously: downloadData, processData, and saveToDatabase.
-3. Inside each function, we wrapped the logic in evergreen.step(). Note that we didn't have to manually pass the jobId or the previousStep to these functions—the SDK handled the context tracking and DAG linking entirely invisibly via AsyncLocalStorage!
-4. The saveToDatabase step intentionally throws an error to test the NODE_FAILED pipeline.
-   The script runs beautifully without errors in the terminal!
+export async function processPayment(*amount*: number) {
+
+  return evergreen.__autoStep(
+
+    "processPayment", 
+
+    { file: "/mock-backend/worker.ts", line: 2 }, 
+
+    async () => {
+
+      const tax = amount * 0.2;
+
+      return amount + tax;
+
+    }
+
+  );
+
+}
