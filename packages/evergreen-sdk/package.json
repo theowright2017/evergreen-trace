@@ -1,0 +1,19 @@
+{
+  "name": "evergreen-sdk",
+  "version": "1.0.0",
+  "description": "Evergreen Trace Backend SDK",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w"
+  },
+  "dependencies": {
+    "ws": "^8.14.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/ws": "^8.5.5",
+    "typescript": "^5.0.0"
+  }
+}

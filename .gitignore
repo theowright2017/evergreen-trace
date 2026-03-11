@@ -6,3 +6,8 @@ webview-ui/node_modules
 webview-ui/build
 webview-ui/vite.config.js
 webview-ui/vite.config.js.map
+packages/evergreen-sdk/node_modules
+packages/evergreen-sdk/dist
+packages/evergreen-sdk/package-lock.json
+packages/evergreen-sdk/src/index.js
+packages/evergreen-sdk/src/index.js.map
