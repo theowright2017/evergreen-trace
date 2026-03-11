@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import * as WebSocket from "ws";
 import * as path from "path";
-import { AstScanner } from "./astScanner";
 
 class TraceWebviewProvider implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
@@ -121,57 +120,10 @@ export function activate(context: vscode.ExtensionContext) {
     ),
   );
 
-  // 2. Initialize AST Scanner
-  const scanner = new AstScanner();
-
-    const sendGhostNodes = () => {
-        const nodes = scanner.getAllGhostNodes();
-        console.log("SENDING GHOST NODES TO WEBVIEW:", nodes.length, nodes.map(n => n.stepName));
-        provider.postMessage({
-            type: 'GHOST_NODES',
-            nodes
-        });
-    };
-
-    const scanWorkspace = async () => {
-        if (!vscode.workspace.workspaceFolders) {
-            console.log("NO WORKSPACE FOLDERS OPEN. USING ALTERNATIVE STRATEGY.");
-            
-            // If we have an active text editor, let's at least scan that!
-            const editor = vscode.window.activeTextEditor;
-            if (editor) {
-                console.log("SCANNING ACTIVE EDITOR INSTEAD:", editor.document.uri.fsPath);
-                scanner.scanFile(editor.document.uri.fsPath, editor.document.getText());
-                sendGhostNodes();
-            }
-        }
-
-        // We'll proceed with findFiles anyway because in some contexts findFiles works even if workspaceFolders is undefined
-        const files = await vscode.workspace.findFiles('**/*.{ts,js}');
-        
-        // Filter out build directories and generated files
-        const validFiles = files.filter(f => {
-            const path = f.fsPath;
-            return !path.includes('/node_modules/') &&
-                   !path.includes('/.git/') &&
-                   !path.includes('/out/') &&
-                   !path.includes('/dist/') &&
-                   !path.includes('/build/') &&
-                   !path.includes('.instrumented.js');
-        });
-
-        console.log(`FOUND ${validFiles.length} FILES TO SCAN FOR GHOST NODES.`);
-        for (const file of validFiles) {
-            try {
-                const fileData = await vscode.workspace.fs.readFile(file);
-                const fileContent = Buffer.from(fileData).toString('utf8');
-                scanner.scanFile(file.fsPath, fileContent);
-            } catch (err) {
-                // Silently fail for individual files
-            }
-        }
-        sendGhostNodes();
-    };
+  const scanWorkspace = async () => {
+    // We are no longer doing static AST scans of the workspace on load.
+    // Ghost Nodes will be dynamically instantiated when telemetry arrives containing `children` arrays.
+  };
 
   // Scan initially
   scanWorkspace();
@@ -179,17 +131,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Watch for file saves
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(async (document) => {
-      console.log("SAVED DOCUMENT EVENT FIRED:", document.uri.fsPath);
-      if (
-        document.languageId === "typescript" ||
-        document.languageId === "javascript"
-      ) {
-        console.log("SCANNING SAVED DOCUMENT...");
-        scanner.scanFile(document.uri.fsPath, document.getText());
-        sendGhostNodes();
-      } else {
-        console.log("IGNORED DOCUMENT (WRONG LANGUAGE):", document.languageId);
-      }
+      // No longer doing static AST scans on save
     }),
   );
 

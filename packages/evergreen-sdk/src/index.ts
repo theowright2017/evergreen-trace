@@ -6,8 +6,16 @@ interface EvergreenContext {
   previousStep?: string;
 }
 
+interface ApiCallMeta {
+  callee: string;
+  arg0?: string;
+}
+
 interface StepOptions {
   input?: any;
+  children?: string[];
+  apiCalls?: ApiCallMeta[];
+  __not_async?: boolean;
 }
 
 const traceStorage = new AsyncLocalStorage<EvergreenContext>();
@@ -123,6 +131,9 @@ export const evergreen = {
       stepName: name,
       previousStep,
       location,
+      children: options?.children || [],
+      apiCalls: options?.apiCalls || [],
+      __not_async: options?.__not_async ?? false,
       timestamp
     });
 
@@ -139,7 +150,7 @@ export const evergreen = {
       const endTime = process.hrtime.bigint();
       const durationMs = Number(endTime - startTime) / 1000000;
 
-      // Emit NODE_COMPLETED
+    // Emit NODE_COMPLETED
       sendTelemetry({
         event: 'NODE_COMPLETED',
         status: 'SUCCESS',
@@ -153,6 +164,10 @@ export const evergreen = {
           duration: durationMs
         },
         location,
+        // include children and apiCalls again so the UI can still render ghost edges & API badges even if NODE_STARTED was missed
+        children: options?.children || [],
+        apiCalls: options?.apiCalls || [],
+        __not_async: options?.__not_async ?? false,
         timestamp: Date.now()
       });
 

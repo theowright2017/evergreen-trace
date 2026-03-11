@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { Node, Edge } from "reactflow";
+import { Node, Edge, Position } from "reactflow";
+import dagre from "dagre";
+
+export interface ApiCallMeta {
+  callee: string;
+  arg0?: string;
+}
 
 export interface TraceStep {
   jobId: string;
@@ -12,6 +18,10 @@ export interface TraceStep {
   };
   duration?: number;
   previousStep?: string;
+  children?: string[];
+  context?: any;
+  apiCalls?: ApiCallMeta[];
+  __not_async?: boolean;
   timestamp?: number;
 }
 
@@ -21,7 +31,48 @@ export interface GhostNodePayload {
     file: string;
     line: number;
   };
+  expectedParent?: string;
 }
+
+const dagreGraph = new dagre.graphlib.Graph();
+dagreGraph.setDefaultEdgeLabel(() => ({}));
+
+const nodeWidth = 200;
+const nodeHeight = 80;
+
+export const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => {
+  const isHorizontal = direction === 'LR';
+  dagreGraph.setGraph({ rankdir: direction });
+
+  nodes.forEach((node) => {
+    dagreGraph.setNode(node.id, { width: nodeWidth, height: nodeHeight });
+  });
+
+  edges.forEach((edge) => {
+    dagreGraph.setEdge(edge.source, edge.target);
+  });
+
+  dagre.layout(dagreGraph);
+
+  const newNodes = nodes.map((node) => {
+    const nodeWithPosition = dagreGraph.node(node.id);
+    const newNode = { ...node };
+
+    newNode.targetPosition = isHorizontal ? Position.Left : Position.Top;
+    newNode.sourcePosition = isHorizontal ? Position.Right : Position.Bottom;
+
+    // We are shifting the dagre node position (anchor=center center) to the top left
+    // so it matches the React Flow node anchor point (top left).
+    newNode.position = {
+      x: nodeWithPosition.x - nodeWidth / 2,
+      y: nodeWithPosition.y - nodeHeight / 2,
+    };
+
+    return newNode;
+  });
+
+  return { nodes: newNodes, edges };
+};
 
 interface TraceStore {
   nodes: Node[];
@@ -75,7 +126,7 @@ export const useStore = create<TraceStore>((set, get) => ({
         }
       });
 
-      return { nodes: currentNodes };
+      return getLayoutedElements(currentNodes, state.edges);
     });
   },
   addTraceStep: (step) => {
@@ -85,36 +136,43 @@ export const useStore = create<TraceStore>((set, get) => ({
       // Find existing node to preserve its position, whether it's a GHOST or active
       const existingNode = state.nodes.find((n) => n.id === newNodeId);
 
-      // If we've already received a SUCCESS/FAILED for this node in this exact render cycle
-      // (because it executed synchronously), and this is the PENDING message arriving slightly out of order
-      // or at the same time, we shouldn't downgrade it back to PENDING.
-      if (existingNode && (existingNode.data.status === 'SUCCESS' || existingNode.data.status === 'FAILED') && step.status === 'PENDING') {
-        return state;
-      }
+      // If we've already received a SUCCESS/FAILED for this node, and this is the PENDING message 
+      // arriving slightly out of order, we shouldn't downgrade it back to PENDING.
+      // But we DO want to process its `children` array to spawn ghost nodes!
+      const shouldDowngradeStatus = !(existingNode && (existingNode.data.status === 'SUCCESS' || existingNode.data.status === 'FAILED') && step.status === 'PENDING');
 
       const position = existingNode
         ? existingNode.position
         : { x: state.nodes.length * 200, y: state.nodes.length * 100 };
 
-      const newNode: Node = {
-        id: newNodeId,
-        position,
-        data: {
-          label: step.stepName,
-          payload: step.payload,
-          status: step.status,
-          location: step.location,
-        },
-        style:
-          step.status === "FAILED"
-            ? {
-                backgroundColor: "#fee2e2",
-                cursor: "pointer",
-                opacity: 1,
-                borderStyle: "solid",
-              }
-            : { cursor: "pointer", opacity: 1, borderStyle: "solid" },
-      };
+      let newNode: Node;
+      if (shouldDowngradeStatus) {
+        newNode = {
+          id: newNodeId,
+          position,
+          data: {
+            label: step.stepName,
+            payload: step.payload,
+            status: step.status,
+            location: step.location,
+            context: (step as any).context,
+            apiCalls: (step as any).apiCalls,
+            __not_async: (step as any).__not_async,
+          },
+          style:
+            step.status === "FAILED"
+              ? {
+                  backgroundColor: "#fee2e2",
+                  cursor: "pointer",
+                  opacity: 1,
+                  borderStyle: "solid",
+                }
+              : { cursor: "pointer", opacity: 1, borderStyle: "solid" },
+        };
+      } else {
+        // Keep the existing node's data (like SUCCESS/FAILED status)
+        newNode = { ...existingNode! };
+      }
 
       const filteredNodes = state.nodes.filter((n) => n.id !== newNodeId);
       const newNodes = [...filteredNodes, newNode];
@@ -137,7 +195,43 @@ export const useStore = create<TraceStore>((set, get) => ({
         newEdges.push(newEdge);
       }
 
-      return { nodes: newNodes, edges: newEdges };
+      // If this step reported child calls (via Babel dynamic injection), spawn ghost nodes for them!
+      if (step.children && step.children.length > 0) {
+        step.children.forEach((childName, i) => {
+          const childId = childName;
+          const childExists = newNodes.some(n => n.id === childId);
+          if (!childExists) {
+            // Position child below the current node
+            newNodes.push({
+              id: childId,
+              position: { x: position.x + (i * 200) - ((step.children!.length * 200)/2) + 100, y: position.y + 150 },
+              data: {
+                label: childName,
+                status: "GHOST",
+                location: { file: "unknown", line: 0 } // We don't know file statically here yet
+              },
+              style: {
+                opacity: 0.3,
+                borderStyle: "dashed",
+                borderWidth: "2px",
+                cursor: "pointer",
+              }
+            });
+
+            // Connect the ghost edge
+            const ghostEdgeId = `e-${newNodeId}-${childId}`;
+            newEdges.push({
+              id: ghostEdgeId,
+              source: newNodeId,
+              target: childId,
+              animated: false,
+              style: { strokeDasharray: '5,5', opacity: 0.3 }
+            });
+          }
+        });
+      }
+
+      return getLayoutedElements(newNodes, newEdges);
     });
   },
 }));
