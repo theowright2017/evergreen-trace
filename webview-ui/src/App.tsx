@@ -6,10 +6,10 @@ import ReactFlow, {
   useReactFlow,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { useStore, TraceStep } from "./store";
+import { useStore, TraceStep, GhostNodePayload } from "./store";
 
 const Flow = () => {
-  const { nodes, edges, addTraceStep } = useStore();
+  const { nodes, edges, addTraceStep, setGhostNodes } = useStore();
   const { fitView } = useReactFlow();
 
   const onNodeClick = (event: React.MouseEvent, node: any) => {
@@ -31,6 +31,11 @@ const Flow = () => {
       // Handle the CLEAR command
       if (traceData && traceData.type === "CLEAR") {
         useStore.getState().clearTrace();
+        return;
+      }
+
+      if (traceData && traceData.type === "GHOST_NODES") {
+        setGhostNodes(traceData.nodes as GhostNodePayload[]);
         return;
       }
 

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as WebSocket from 'ws';
 import * as path from 'path';
+import { AstScanner } from './astScanner';
 
 class TraceWebviewProvider implements vscode.WebviewViewProvider {
     private _view?: vscode.WebviewView;
@@ -95,7 +96,44 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.registerWebviewViewProvider('evergreen-trace-sidebar', provider)
     );
 
-    // 2. Initialize the WebSocket Server
+    // 2. Initialize AST Scanner
+    const scanner = new AstScanner();
+
+    const sendGhostNodes = () => {
+        const nodes = scanner.getAllGhostNodes();
+        provider.postMessage({
+            type: 'GHOST_NODES',
+            nodes
+        });
+    };
+
+    const scanWorkspace = async () => {
+        const files = await vscode.workspace.findFiles('**/*.{ts,js}', '**/node_modules/**');
+        for (const file of files) {
+            try {
+                const document = await vscode.workspace.openTextDocument(file);
+                scanner.scanFile(file.fsPath, document.getText());
+            } catch (err) {
+                // Silently fail for individual files
+            }
+        }
+        sendGhostNodes();
+    };
+
+    // Scan initially
+    scanWorkspace();
+
+    // Watch for file saves
+    context.subscriptions.push(
+        vscode.workspace.onDidSaveTextDocument(async (document) => {
+            if (document.languageId === 'typescript' || document.languageId === 'javascript') {
+                scanner.scanFile(document.uri.fsPath, document.getText());
+                sendGhostNodes();
+            }
+        })
+    );
+
+    // 3. Initialize the WebSocket Server
     const wss = new WebSocket.Server({ port: 3000 });
     
     wss.on('connection', (ws) => {
