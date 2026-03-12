@@ -14,7 +14,7 @@ export const fetchUserData = async (user) => {
   if (user.name.includes("test")) {
     dontRunThisEither();
   }
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await new Promise((resolve) => setTimeout(resolve, 5000));
   runThisFromFetchUserData();
   return { data: "secret data for " + user.name };
 };
@@ -39,6 +39,7 @@ function goingDeeperNow(data) {
     dontRunMeEvenThisDeeply();
   }
   andAnotherOne();
+  throw new Error("YIKES!");
 }
 
 function andAnotherOne() {

@@ -1,193 +1,262 @@
 import { evergreen } from "evergreen-sdk";
 // 1. Standard Function Declaration
 export async function authenticateUser(username) {
-  return evergreen.__autoStep("authenticateUser", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 2
-  }, async () => {
-    // Simulate database delay to allow React to render the PENDING state over the websocket
-    if (username.includes("test")) {
-      dontRunMe();
-    }
-    await new Promise(resolve => evergreen.__autoStep("anonymous", {
+  return evergreen.__autoStep(
+    "authenticateUser",
+    {
       file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-      line: 7
-    }, async () => setTimeout(resolve, 250), {
-      input: {
-        resolve
-      },
-      children: [],
-      apiCalls: [],
-      __not_async: true
-    }));
-    return {
-      id: 1,
-      name: username
-    };
-  }, {
-    input: {
-      username
+      line: 2,
     },
-    children: ["dontRunMe"],
-    apiCalls: [],
-    __not_async: false
-  });
+    async () => {
+      // Simulate database delay to allow React to render the PENDING state over the websocket
+      if (username.includes("test")) {
+        dontRunMe();
+      }
+      await new Promise((resolve) =>
+        evergreen.__autoStep(
+          "anonymous",
+          {
+            file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+            line: 7,
+          },
+          async () => setTimeout(resolve, 250),
+          {
+            input: {
+              resolve,
+            },
+            children: [],
+            apiCalls: [],
+            __not_async: true,
+          },
+        ),
+      );
+      return {
+        id: 1,
+        name: username,
+      };
+    },
+    {
+      input: {
+        username,
+      },
+      children: ["dontRunMe"],
+      apiCalls: [],
+      __not_async: false,
+    },
+  );
 }
 
 // 2. Arrow Function Expression (assigned to a variable)
-export const fetchUserData = async user => {
-  return evergreen.__autoStep("fetchUserData", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 12
-  }, async () => {
-    // Simulate network delay
-    if (user.name.includes("test")) {
-      dontRunThisEither();
-    }
-    await new Promise(resolve => evergreen.__autoStep("anonymous", {
+export const fetchUserData = async (user) => {
+  return evergreen.__autoStep(
+    "fetchUserData",
+    {
       file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-      line: 17
-    }, async () => setTimeout(resolve, 500), {
-      input: {
-        resolve
-      },
-      children: [],
-      apiCalls: [],
-      __not_async: true
-    }));
-    runThisFromFetchUserData();
-    return {
-      data: "secret data for " + user.name
-    };
-  }, {
-    input: {
-      user
+      line: 12,
     },
-    children: ["dontRunThisEither", "runThisFromFetchUserData"],
-    apiCalls: [],
-    __not_async: false
-  });
+    async () => {
+      // Simulate network delay
+      if (user.name.includes("test")) {
+        dontRunThisEither();
+      }
+      await new Promise((resolve) =>
+        evergreen.__autoStep(
+          "anonymous",
+          {
+            file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+            line: 17,
+          },
+          async () => setTimeout(resolve, 5000),
+          {
+            input: {
+              resolve,
+            },
+            children: [],
+            apiCalls: [],
+            __not_async: true,
+          },
+        ),
+      );
+      runThisFromFetchUserData();
+      return {
+        data: "secret data for " + user.name,
+      };
+    },
+    {
+      input: {
+        user,
+      },
+      children: ["dontRunThisEither", "runThisFromFetchUserData"],
+      apiCalls: [],
+      __not_async: false,
+    },
+  );
 };
 
 // 3. Standard Function Expression (assigned to a variable)
 export const processRequest = async function () {
-  return evergreen.__autoStep("processRequest", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 23
-  }, async () => {
-    const user = await authenticateUser("alice");
-    const data = await fetchUserData(user);
-    thisShouldBeRunFromProcessRequest(data);
-    return data;
-  }, {
-    input: {},
-    children: ["authenticateUser", "fetchUserData", "thisShouldBeRunFromProcessRequest"],
-    apiCalls: [],
-    __not_async: false
-  });
+  return evergreen.__autoStep(
+    "processRequest",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 23,
+    },
+    async () => {
+      const user = await authenticateUser("alice");
+      const data = await fetchUserData(user);
+      thisShouldBeRunFromProcessRequest(data);
+      return data;
+    },
+    {
+      input: {},
+      children: [
+        "authenticateUser",
+        "fetchUserData",
+        "thisShouldBeRunFromProcessRequest",
+      ],
+      apiCalls: [],
+      __not_async: false,
+    },
+  );
 };
 function thisShouldBeRunFromProcessRequest(data) {
-  return evergreen.__autoStep("thisShouldBeRunFromProcessRequest", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 30
-  }, async () => {
-    console.log("I should be run from processRequest");
-    const newData = {
-      name: data.data,
-      age: 100
-    };
-    goingDeeperNow(newData);
-  }, {
-    input: {
-      data
+  return evergreen.__autoStep(
+    "thisShouldBeRunFromProcessRequest",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 30,
     },
-    children: ["goingDeeperNow"],
-    apiCalls: [],
-    __not_async: true
-  });
+    async () => {
+      console.log("I should be run from processRequest");
+      const newData = {
+        name: data.data,
+        age: 100,
+      };
+      goingDeeperNow(newData);
+    },
+    {
+      input: {
+        data,
+      },
+      children: ["goingDeeperNow"],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function goingDeeperNow(data) {
-  return evergreen.__autoStep("goingDeeperNow", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 36
-  }, async () => {
-    console.log("I should be run from goingDeeperNow");
-    if (data.name.includes("test")) {
-      dontRunMeEvenThisDeeply();
-    }
-    andAnotherOne();
-  }, {
-    input: {
-      data
+  return evergreen.__autoStep(
+    "goingDeeperNow",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 36,
     },
-    children: ["dontRunMeEvenThisDeeply", "andAnotherOne"],
-    apiCalls: [],
-    __not_async: true
-  });
+    async () => {
+      console.log("I should be run from goingDeeperNow");
+      if (data.name.includes("test")) {
+        dontRunMeEvenThisDeeply();
+      }
+      andAnotherOne();
+      throw new Error("YIKES!");
+    },
+    {
+      input: {
+        data,
+      },
+      children: ["dontRunMeEvenThisDeeply", "andAnotherOne"],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function andAnotherOne() {
-  return evergreen.__autoStep("andAnotherOne", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 44
-  }, async () => {
-    console.log("I should be run from andAnotherOne");
-  }, {
-    input: {},
-    children: [],
-    apiCalls: [],
-    __not_async: true
-  });
+  return evergreen.__autoStep(
+    "andAnotherOne",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 45,
+    },
+    async () => {
+      console.log("I should be run from andAnotherOne");
+    },
+    {
+      input: {},
+      children: [],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function dontRunMeEvenThisDeeply() {
-  return evergreen.__autoStep("dontRunMeEvenThisDeeply", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 48
-  }, async () => {
-    console.log("I should not be run even this deeply");
-  }, {
-    input: {},
-    children: [],
-    apiCalls: [],
-    __not_async: true
-  });
+  return evergreen.__autoStep(
+    "dontRunMeEvenThisDeeply",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 49,
+    },
+    async () => {
+      console.log("I should not be run even this deeply");
+    },
+    {
+      input: {},
+      children: [],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function runThisFromFetchUserData() {
-  return evergreen.__autoStep("runThisFromFetchUserData", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 52
-  }, async () => {
-    console.log("I should be run from fetchUserData");
-  }, {
-    input: {},
-    children: [],
-    apiCalls: [],
-    __not_async: true
-  });
+  return evergreen.__autoStep(
+    "runThisFromFetchUserData",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 53,
+    },
+    async () => {
+      console.log("I should be run from fetchUserData");
+    },
+    {
+      input: {},
+      children: [],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function dontRunMe() {
-  return evergreen.__autoStep("dontRunMe", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 56
-  }, async () => {
-    console.log("I should not be run");
-  }, {
-    input: {},
-    children: [],
-    apiCalls: [],
-    __not_async: true
-  });
+  return evergreen.__autoStep(
+    "dontRunMe",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 57,
+    },
+    async () => {
+      console.log("I should not be run");
+    },
+    {
+      input: {},
+      children: [],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 function dontRunThisEither() {
-  return evergreen.__autoStep("dontRunThisEither", {
-    file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
-    line: 60
-  }, async () => {
-    console.log("I should not be run either");
-  }, {
-    input: {},
-    children: [],
-    apiCalls: [],
-    __not_async: true
-  });
+  return evergreen.__autoStep(
+    "dontRunThisEither",
+    {
+      file: "/Users/user/Desktop/coding-projects/backend/evergreen-trace/mock-backend/demo.js",
+      line: 61,
+    },
+    async () => {
+      console.log("I should not be run either");
+    },
+    {
+      input: {},
+      children: [],
+      apiCalls: [],
+      __not_async: true,
+    },
+  );
 }
 // jjjsdfgergwrgrgdtt
