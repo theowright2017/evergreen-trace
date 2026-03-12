@@ -5,6 +5,8 @@ import * as path from "path";
 class TraceWebviewProvider implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
   private _decorationType: vscode.TextEditorDecorationType;
+  private _pendingMessages: any[] = [];
+  private _ready: boolean = false;
 
   constructor(private readonly _extensionUri: vscode.Uri) {
     this._decorationType = vscode.window.createTextEditorDecorationType({
@@ -49,6 +51,19 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
     webviewView.webview.html = this._getHtmlForWebview(scriptUri, styleUri);
 
     webviewView.webview.onDidReceiveMessage(async (message) => {
+      // Handshake from the webview JS that it's ready to receive buffered telemetry
+      if (message.command === "webviewReady") {
+        console.log("RECEIVED WEBVIEW READY FROM WEBVIEW!");
+        this._ready = true;
+        if (this._pendingMessages.length > 0) {
+          for (const msg of this._pendingMessages) {
+            this.postMessage(msg);
+          }
+          this._pendingMessages = [];
+        }
+        return;
+      }
+
       if (message.command === "jumpToCode" && message.location) {
         const { file, line } = message.location;
         let filePath = file;
@@ -82,8 +97,13 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
   }
 
   public postMessage(data: any) {
-    if (this._view) {
+    if (this._view && this._ready) {
       this._view.webview.postMessage(data);
+    } else {
+      // Buffer messages until the webview is actually ready.
+      // This ensures early telemetry (like the root NODE_STARTED) is not lost
+      // even if the webview hasn't mounted and attached its message listener yet.
+      this._pendingMessages.push(data);
     }
   }
 

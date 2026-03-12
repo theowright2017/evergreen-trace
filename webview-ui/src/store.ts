@@ -40,8 +40,12 @@ dagreGraph.setDefaultEdgeLabel(() => ({}));
 const nodeWidth = 200;
 const nodeHeight = 80;
 
-export const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => {
-  const isHorizontal = direction === 'LR';
+export const getLayoutedElements = (
+  nodes: Node[],
+  edges: Edge[],
+  direction = "TB",
+) => {
+  const isHorizontal = direction === "LR";
   dagreGraph.setGraph({ rankdir: direction });
 
   nodes.forEach((node) => {
@@ -130,16 +134,26 @@ export const useStore = create<TraceStore>((set, get) => ({
     });
   },
   addTraceStep: (step) => {
+    // Stage 2: ignore internal/anonymous helper nodes (like promise/timeout callbacks)
+    if (step.stepName === "anonymous") {
+      return;
+    }
+
     const newNodeId = step.stepName || step.jobId;
 
     set((state) => {
       // Find existing node to preserve its position, whether it's a GHOST or active
       const existingNode = state.nodes.find((n) => n.id === newNodeId);
 
-      // If we've already received a SUCCESS/FAILED for this node, and this is the PENDING message 
+      // If we've already received a SUCCESS/FAILED for this node, and this is the PENDING message
       // arriving slightly out of order, we shouldn't downgrade it back to PENDING.
       // But we DO want to process its `children` array to spawn ghost nodes!
-      const shouldDowngradeStatus = !(existingNode && (existingNode.data.status === 'SUCCESS' || existingNode.data.status === 'FAILED') && step.status === 'PENDING');
+      const shouldDowngradeStatus = !(
+        existingNode &&
+        (existingNode.data.status === "SUCCESS" ||
+          existingNode.data.status === "FAILED") &&
+        step.status === "PENDING"
+      );
 
       const position = existingNode
         ? existingNode.position
@@ -147,27 +161,54 @@ export const useStore = create<TraceStore>((set, get) => ({
 
       let newNode: Node;
       if (shouldDowngradeStatus) {
+        const baseData = {
+          label: step.stepName,
+          payload: step.payload,
+          status: step.status,
+          location: step.location,
+          context: (step as any).context,
+          apiCalls: (step as any).apiCalls,
+          __not_async: (step as any).__not_async,
+        };
+
+        let style: React.CSSProperties = {
+          cursor: "pointer",
+          borderStyle: "solid",
+        };
+
+        if (step.status === "FAILED") {
+          style = {
+            ...style,
+            backgroundColor: "#fee2e2",
+            borderColor: "#b91c1c",
+            borderWidth: 2,
+          };
+        } else if (step.status === "PENDING") {
+          // Very strong visual language for "currently processing"
+          style = {
+            ...style,
+            borderColor: "#facc15",
+            borderWidth: 3,
+            boxShadow: "0 0 18px rgba(250, 204, 21, 0.95)",
+            background: "radial-gradient(circle at 30% 30%, #fef3c7, #0f172a)",
+            color: "#111827",
+          };
+        } else {
+          // SUCCESS or other terminal states: calm but clear
+          style = {
+            ...style,
+            borderColor: "#4ade80",
+            borderWidth: 2,
+            backgroundColor: "#022c22",
+            color: "#ecfdf5",
+          };
+        }
+
         newNode = {
           id: newNodeId,
           position,
-          data: {
-            label: step.stepName,
-            payload: step.payload,
-            status: step.status,
-            location: step.location,
-            context: (step as any).context,
-            apiCalls: (step as any).apiCalls,
-            __not_async: (step as any).__not_async,
-          },
-          style:
-            step.status === "FAILED"
-              ? {
-                  backgroundColor: "#fee2e2",
-                  cursor: "pointer",
-                  opacity: 1,
-                  borderStyle: "solid",
-                }
-              : { cursor: "pointer", opacity: 1, borderStyle: "solid" },
+          data: baseData,
+          style,
         };
       } else {
         // Keep the existing node's data (like SUCCESS/FAILED status)
@@ -193,42 +234,6 @@ export const useStore = create<TraceStore>((set, get) => ({
         // Remove existing edge if we are updating
         newEdges = newEdges.filter((e) => e.id !== edgeId);
         newEdges.push(newEdge);
-      }
-
-      // If this step reported child calls (via Babel dynamic injection), spawn ghost nodes for them!
-      if (step.children && step.children.length > 0) {
-        step.children.forEach((childName, i) => {
-          const childId = childName;
-          const childExists = newNodes.some(n => n.id === childId);
-          if (!childExists) {
-            // Position child below the current node
-            newNodes.push({
-              id: childId,
-              position: { x: position.x + (i * 200) - ((step.children!.length * 200)/2) + 100, y: position.y + 150 },
-              data: {
-                label: childName,
-                status: "GHOST",
-                location: { file: "unknown", line: 0 } // We don't know file statically here yet
-              },
-              style: {
-                opacity: 0.3,
-                borderStyle: "dashed",
-                borderWidth: "2px",
-                cursor: "pointer",
-              }
-            });
-
-            // Connect the ghost edge
-            const ghostEdgeId = `e-${newNodeId}-${childId}`;
-            newEdges.push({
-              id: ghostEdgeId,
-              source: newNodeId,
-              target: childId,
-              animated: false,
-              style: { strokeDasharray: '5,5', opacity: 0.3 }
-            });
-          }
-        });
       }
 
       return getLayoutedElements(newNodes, newEdges);

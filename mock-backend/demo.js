@@ -4,7 +4,7 @@ export async function authenticateUser(username) {
   if (username.includes("test")) {
     dontRunMe();
   }
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   return { id: 1, name: username };
 }
 
@@ -23,13 +23,15 @@ export const fetchUserData = async (user) => {
 export const processRequest = async function () {
   const user = await authenticateUser("alice");
   const data = await fetchUserData(user);
+  await new Promise((resolve) => setTimeout(resolve, 5000));
   thisShouldBeRunFromProcessRequest(data);
   return data;
 };
 
-function thisShouldBeRunFromProcessRequest(data) {
+async function thisShouldBeRunFromProcessRequest(data) {
   console.log("I should be run from processRequest");
   const newData = { name: data.data, age: 100 };
+  await new Promise((resolve) => setTimeout(resolve, 5000));
   goingDeeperNow(newData);
 }
 

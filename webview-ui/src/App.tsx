@@ -26,6 +26,17 @@ const Flow = () => {
     }
   };
 
+  // Handshake: tell the extension that the webview is ready to receive buffered telemetry
+  useEffect(() => {
+    const vscode = (window as any).vscode;
+    if (vscode) {
+      console.log(
+        "HANDSHAKE: telling the extension that the webview is ready to receive buffered telemetry",
+      );
+      vscode.postMessage({ command: "webviewReady" });
+    }
+  }, []);
+
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const traceData = event.data;
@@ -133,8 +144,8 @@ const Flow = () => {
             </div>
             {selectedData.location && (
               <div style={{ marginBottom: 8 }}>
-                <strong>Location:</strong>{" "}
-                {selectedData.location.file}:{selectedData.location.line}
+                <strong>Location:</strong> {selectedData.location.file}:
+                {selectedData.location.line}
               </div>
             )}
             <div style={{ marginBottom: 8 }}>
