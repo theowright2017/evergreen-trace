@@ -1,0 +1,32 @@
+/* Evergreen Trace webview custom styles */
+
+.et-node-pending {
+  animation: et-node-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes et-node-pulse {
+  0% {
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.4);
+  }
+}
+
+.et-edge-pending path {
+  stroke-dasharray: 10 6;
+  animation: et-edge-dash 1s linear infinite;
+}
+
+@keyframes et-edge-dash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+

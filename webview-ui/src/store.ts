@@ -184,14 +184,12 @@ export const useStore = create<TraceStore>((set, get) => ({
             borderWidth: 2,
           };
         } else if (step.status === "PENDING") {
-          // Very strong visual language for "currently processing"
           style = {
             ...style,
             borderColor: "#facc15",
             borderWidth: 3,
-            boxShadow: "0 0 18px rgba(250, 204, 21, 0.95)",
-            background: "radial-gradient(circle at 30% 30%, #fef3c7, #0f172a)",
-            color: "#111827",
+            backgroundColor: "#0f172a",
+            color: "#e5e7eb",
           };
         } else {
           // SUCCESS or other terminal states: calm but clear
@@ -209,6 +207,7 @@ export const useStore = create<TraceStore>((set, get) => ({
           position,
           data: baseData,
           style,
+          className: step.status === "PENDING" ? "et-node-pending" : undefined,
         };
       } else {
         // Keep the existing node's data (like SUCCESS/FAILED status)
@@ -226,6 +225,7 @@ export const useStore = create<TraceStore>((set, get) => ({
           source: step.previousStep,
           target: newNodeId,
           animated: step.status === "PENDING",
+          className: step.status === "PENDING" ? "et-edge-pending" : undefined,
           style:
             step.status === "PENDING"
               ? { stroke: "#eab308", filter: "drop-shadow(0 0 5px #eab308)" }
