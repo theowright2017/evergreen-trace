@@ -4,6 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const Module = require("module");
+const micromatch = require("micromatch");
 const { instrumentSource } = require("./transform");
 const { createInstrumentCache } = require("./instrument-cache");
 
@@ -82,6 +83,15 @@ const instrumentCache = createInstrumentCache({
   projectRoot: PROJECT_ROOT,
   onWarn: safeLogWarn,
 });
+
+// Pre-compile glob patterns for selective instrumentation (Phase 4).
+const ignorePatterns = CONFIG.ignore || [];
+const includePatterns = CONFIG.include || [];
+const hasInclude = includePatterns.length > 0;
+
+function matchesAny(patterns, relPath) {
+  return patterns.length > 0 && micromatch.isMatch(relPath, patterns);
+}
 
 // -----------------------------------------------------------------------------
 // 3. Logging helpers (fail-soft)
@@ -164,7 +174,21 @@ function shouldInstrument(filename) {
     return false;
   }
 
-  // (Phase 4 can later add glob-based ignore/include here.)
+  // Phase 4: config-based ignore/include using project-root-relative POSIX paths
+  const rel = path.relative(PROJECT_ROOT, filename);
+  const relPosix = rel.split(path.sep).join("/");
+
+  // Ignore takes precedence
+  if (matchesAny(ignorePatterns, relPosix)) {
+    debugLog("Skipping (config ignore):", filename);
+    return false;
+  }
+
+  // If include list exists, only instrument included paths
+  if (hasInclude && !matchesAny(includePatterns, relPosix)) {
+    debugLog("Skipping (not in include set):", filename);
+    return false;
+  }
 
   return true;
 }
@@ -290,4 +314,11 @@ if (DEBUG) {
   safeLog("[Evergreen Trace] DEBUG mode enabled.");
   safeLog("[Evergreen Trace] Project root:", PROJECT_ROOT);
   safeLog("[Evergreen Trace] Config:", CONFIG);
+}
+
+// Test hooks (used only in automated tests to verify config behavior)
+if (process.env.NODE_ENV === "test") {
+  module.exports.__test__ = {
+    shouldInstrument,
+  };
 }

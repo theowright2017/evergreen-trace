@@ -39,7 +39,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --ext ts",
-    "test": "node --test __tests__/**/*.test.js"
+    "test": "NODE_ENV=test node --test __tests__/**/*.test.js"
   },
   "devDependencies": {
     "@types/node": "18.x",
@@ -51,6 +51,7 @@
     "ws": "^8.13.0",
     "@babel/core": "^7.23.0",
     "evergreen-babel-plugin": "file:packages/evergreen-babel-plugin",
-    "evergreen-sdk": "file:packages/evergreen-sdk"
+    "evergreen-sdk": "file:packages/evergreen-sdk",
+    "micromatch": "^4.0.0"
   }
 }
