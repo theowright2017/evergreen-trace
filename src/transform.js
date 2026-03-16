@@ -1,6 +1,7 @@
 "use strict";
 
 const { transformSync } = require("@babel/core");
+const path = require("path");
 
 // Try to resolve the Evergreen Babel plugin. In this monorepo it should be
 // available as a local package; in published form it will be a normal
@@ -53,9 +54,27 @@ function instrumentSource(content, filename, config) {
     );
   }
 
+  let map = result.map || null;
+
+  if (map) {
+    // Ensure the map clearly references the transformed file and original source.
+    map.file = filename;
+    if (!Array.isArray(map.sources) || map.sources.length === 0) {
+      map.sources = [filename];
+    } else {
+      map.sources[0] = filename;
+    }
+
+    // Normalize sources to absolute paths so debuggers and Jump to Code work
+    // regardless of how Babel chose to emit them.
+    map.sources = map.sources.map((s) =>
+      path.isAbsolute(s) ? s : path.resolve(path.dirname(filename), s),
+    );
+  }
+
   return {
     code: result.code,
-    map: result.map || null,
+    map,
   };
 }
 

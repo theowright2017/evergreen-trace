@@ -57,10 +57,11 @@ export default function evergreenBabelPlugin(): PluginObj {
           functionName = path.parent.key.name;
         }
 
-        // Get file and line
+        // Get file and location in the original source
         const fileOpts = this.file?.opts;
         const filename = fileOpts?.filename || "unknown";
         const line = path.node.loc?.start.line || 0;
+        const column = path.node.loc?.start.column || 0;
 
         // Extract all function calls made inside this function's body
         const childCalls: string[] = [];
@@ -184,6 +185,10 @@ export default function evergreenBabelPlugin(): PluginObj {
             t.objectExpression([
               t.objectProperty(t.identifier("file"), t.stringLiteral(filename)),
               t.objectProperty(t.identifier("line"), t.numericLiteral(line)),
+              t.objectProperty(
+                t.identifier("column"),
+                t.numericLiteral(column),
+              ),
             ]),
             arrowFunc,
             t.objectExpression([

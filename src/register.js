@@ -189,12 +189,50 @@ function getTransformedFromCacheOrBabel(content, filename, config) {
   return { code: result.code, map: result.map || null };
 }
 
+function stripExistingSourceMappingURL(code) {
+  const lines = code.split("\n");
+  while (
+    lines.length > 0 &&
+    /sourceMappingURL=/.test(lines[lines.length - 1].trim())
+  ) {
+    lines.pop();
+  }
+  return lines.join("\n");
+}
+
 /**
- * Phase 2: placeholder for Phase 3 source-map integration.
- * For now, we ignore the map and just return the code.
+ * Phase 3: attach inline source map if available.
+ *
+ * @param {string} code
+ * @param {string} filename
+ * @param {any} maybeMap
  */
-function attachSourceMapIfPresent(code /*, filename, maybeMap */) {
-  return code;
+function attachSourceMapIfPresent(code, filename, maybeMap) {
+  if (!maybeMap) {
+    return code;
+  }
+
+  try {
+    if (!maybeMap.file) {
+      maybeMap.file = filename;
+    }
+
+    const json = JSON.stringify(maybeMap);
+    const base64 = Buffer.from(json, "utf8").toString("base64");
+    const comment =
+      "//# sourceMappingURL=data:application/json;base64," + base64;
+
+    const stripped = stripExistingSourceMappingURL(code);
+
+    return stripped + "\n" + comment + "\n";
+  } catch (err) {
+    safeLogWarn(
+      "[Evergreen Trace] Failed to attach source map for",
+      filename,
+      err,
+    );
+    return code;
+  }
 }
 
 // -----------------------------------------------------------------------------
