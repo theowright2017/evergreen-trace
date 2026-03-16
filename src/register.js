@@ -4,6 +4,8 @@
 const fs = require("fs");
 const path = require("path");
 const Module = require("module");
+const { instrumentSource } = require("./transform");
+const { createInstrumentCache } = require("./instrument-cache");
 
 // -----------------------------------------------------------------------------
 // 1. Project root detection
@@ -11,6 +13,7 @@ const Module = require("module");
 
 // For MVP we treat the CWD as the project root. Later you can walk up to find package.json.
 const PROJECT_ROOT = process.cwd();
+// Cache is managed by src/instrument-cache.js
 
 // -----------------------------------------------------------------------------
 // 2. Config loading
@@ -75,6 +78,11 @@ const DEBUG =
   process.env.EVERGREEN_TRACE_DEBUG === "1" ||
   process.env.EVERGREEN_TRACE_DEBUG === "true";
 
+const instrumentCache = createInstrumentCache({
+  projectRoot: PROJECT_ROOT,
+  onWarn: safeLogWarn,
+});
+
 // -----------------------------------------------------------------------------
 // 3. Logging helpers (fail-soft)
 // -----------------------------------------------------------------------------
@@ -117,21 +125,47 @@ function shouldInstrument(filename) {
     return false;
   }
 
-  // Skip anything under node_modules
   const normalized = filename.split(path.sep).join(path.posix.sep);
+
+  // Skip anything under node_modules
   if (normalized.includes("/node_modules/")) {
     debugLog("Skipping (node_modules):", filename);
     return false;
   }
 
-  // Extension filter: only .js and .cjs for Phase 1
+  // Skip this repo's own extension/runtime code (e.g. src/register.js)
+  const srcRoot = path
+    .join(PROJECT_ROOT, "src")
+    .split(path.sep)
+    .join(path.posix.sep);
+
+  if (normalized.startsWith(srcRoot)) {
+    debugLog("Skipping (extension/runtime src):", filename);
+    return false;
+  }
+
+  // Skip SDK build output to avoid require cycles
+  if (normalized.includes("/packages/evergreen-sdk/dist/")) {
+    debugLog("Skipping (SDK build output):", filename);
+    return false;
+  }
+
+  // Skip all tests/fixtures. Node's test runner may execute these under ESM
+  // semantics, which can conflict with CJS fixtures (module.exports) after
+  // transformation.
+  if (normalized.includes("/__tests__/")) {
+    debugLog("Skipping (tests/fixtures):", filename);
+    return false;
+  }
+
+  // Only instrument .js and .cjs
   if (!filename.endsWith(".js") && !filename.endsWith(".cjs")) {
     debugLog("Skipping (extension):", filename);
     return false;
   }
 
-  // Later: apply glob-based CONFIG.ignore / CONFIG.include here.
-  // Phase 1: we rely on the coarse rules above.
+  // (Phase 4 can later add glob-based ignore/include here.)
+
   return true;
 }
 
@@ -139,20 +173,25 @@ function shouldInstrument(filename) {
 // 5. Transform stub (Phase 1)
 // -----------------------------------------------------------------------------
 
-/**
- * Phase 1 stub: returns content unmodified.
- * Phase 2 will replace this with real AST + cache logic.
- */
-function transformWithEvergreenIfNeeded(content, filename, config) {
-  void filename; // avoid lint warnings
-  void config;
-  // Later: integrate Babel/AST + cache and return transformed code.
-  return content;
+// -----------------------------------------------------------------------------
+// 5. Cache-backed instrumentation (Phase 2)
+// -----------------------------------------------------------------------------
+
+function getTransformedFromCacheOrBabel(content, filename, config) {
+  const result = instrumentCache.getOrTransform(
+    content,
+    filename,
+    config,
+    instrumentSource,
+  );
+  if (result.hit) debugLog("Cache hit for", filename);
+  else debugLog("Cache miss for", filename, "- running Babel transform");
+  return { code: result.code, map: result.map || null };
 }
 
 /**
- * Phase 1 stub: no source maps yet.
- * Phase 3 will append inline source map comments based on a map object.
+ * Phase 2: placeholder for Phase 3 source-map integration.
+ * For now, we ignore the map and just return the code.
  */
 function attachSourceMapIfPresent(code /*, filename, maybeMap */) {
   return code;
@@ -173,15 +212,15 @@ function evergreenCompileHook(content, filename) {
 
     debugLog("Instrumenting file:", filename);
 
-    // Phase 1: no-op transform; placeholder for Phase 2.
-    const transformed = transformWithEvergreenIfNeeded(
+    // Phase 2: transform with Babel + Evergreen plugin, with persistent cache.
+    const { code, map } = getTransformedFromCacheOrBabel(
       content,
       filename,
       CONFIG,
     );
 
-    // Phase 1: no-op source map; placeholder for Phase 3.
-    const finalCode = attachSourceMapIfPresent(transformed, filename, null);
+    // Phase 2: ignore map until Phase 3 wires in source maps.
+    const finalCode = attachSourceMapIfPresent(code, filename, map);
 
     return originalCompile.call(this, finalCode, filename);
   } catch (err) {

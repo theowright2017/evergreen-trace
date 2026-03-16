@@ -21,3 +21,5 @@ packages/evergreen-babel-plugin/dist
 packages/evergreen-babel-plugin/package-lock.json
 packages/evergreen-babel-plugin/src/index.js
 packages/evergreen-babel-plugin/src/index.js.map
+
+.evergreen-cache
