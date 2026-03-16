@@ -132,7 +132,7 @@ export const evergreen = {
 
   async __autoStep<T>(
     name: string,
-    location: { file: string; line: number },
+    location: { file: string; line: number; column?: number },
     fn: () => T | Promise<T>,
     options?: StepOptions,
   ): Promise<T> {
@@ -325,4 +325,10 @@ export const evergreen = {
       throw error;
     }
   },
+};
+
+// Test hooks to allow unit tests to observe telemetry behavior without
+// depending on console output.
+(evergreen as any).__test__ = {
+  sendTelemetry,
 };
