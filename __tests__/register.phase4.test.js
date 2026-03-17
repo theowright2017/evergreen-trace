@@ -5,7 +5,7 @@ const assert = require("node:assert");
 const path = require("node:path");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
-const REGISTER_PATH = path.join(ROOT_DIR, "src", "register.js");
+const REGISTER_PATH = path.join(ROOT_DIR, "packages", "evergreen-trace", "src", "register.js");
 
 function clearRegister() {
   delete require.cache[REGISTER_PATH];

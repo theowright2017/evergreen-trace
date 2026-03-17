@@ -6,9 +6,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
-const { instrumentSource } = require(path.join(ROOT_DIR, "src", "transform.js"));
+const { instrumentSource } = require(path.join(ROOT_DIR, "packages", "evergreen-trace", "src", "transform.js"));
 const { createInstrumentCache } = require(path.join(
   ROOT_DIR,
+  "packages",
+  "evergreen-trace",
   "src",
   "instrument-cache.js",
 ));

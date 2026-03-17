@@ -1,0 +1,19 @@
+{
+  "name": "evergreen-trace-runtime",
+  "version": "0.1.0",
+  "description": "Evergreen Trace runtime loader and CLI",
+  "main": "register.js",
+  "bin": {
+    "evergreen-trace": "cli.js"
+  },
+  "exports": {
+    "./register": "./register.js"
+  },
+  "dependencies": {
+    "@babel/core": "^7.23.0",
+    "micromatch": "^4.0.0",
+    "evergreen-babel-plugin": "file:../evergreen-babel-plugin",
+    "evergreen-sdk": "file:../evergreen-sdk"
+  }
+}
+

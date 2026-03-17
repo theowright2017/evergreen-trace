@@ -7,6 +7,6 @@
   "dependencies": {
     "@babel/core": "^7.29.0",
     "ws": "^8.13.0",
-    "evergreen-sdk": "file:../packages/evergreen-sdk"
+    "evergreen-trace-runtime": "file:../packages/evergreen-trace"
   }
 }

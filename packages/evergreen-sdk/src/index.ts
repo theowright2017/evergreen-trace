@@ -32,7 +32,7 @@ function connect() {
     return;
 
   try {
-    ws = new WebSocket("ws://localhost:3000");
+    ws = new WebSocket("ws://localhost:4321");
 
     ws.on("open", () => {
       isConnected = true;

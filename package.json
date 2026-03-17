@@ -52,6 +52,7 @@
     "@babel/core": "^7.23.0",
     "evergreen-babel-plugin": "file:packages/evergreen-babel-plugin",
     "evergreen-sdk": "file:packages/evergreen-sdk",
-    "micromatch": "^4.0.0"
+    "micromatch": "^4.0.0",
+    "evergreen-trace-runtime": "file:packages/evergreen-trace"
   }
 }

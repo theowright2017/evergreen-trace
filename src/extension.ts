@@ -113,7 +113,7 @@ class TraceWebviewProvider implements vscode.WebviewViewProvider {
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${this._view?.webview.cspSource} 'unsafe-inline'; script-src ${this._view?.webview.cspSource} 'unsafe-inline' 'unsafe-eval'; connect-src ws://localhost:3000;">
+                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${this._view?.webview.cspSource} 'unsafe-inline'; script-src ${this._view?.webview.cspSource} 'unsafe-inline' 'unsafe-eval'; connect-src ws://localhost:4321;">
                 <title>Evergreen Trace</title>
                 <link rel="stylesheet" type="text/css" href="${styleUri}">
             </head>
@@ -156,7 +156,7 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // 3. Initialize the WebSocket Server
-  const wss = new WebSocket.Server({ port: 3000 });
+  const wss = new WebSocket.Server({ port: 4321 });
 
   wss.on("connection", (ws) => {
     console.log("Client connected to Evergreen Trace.");

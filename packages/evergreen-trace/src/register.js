@@ -145,7 +145,7 @@ function shouldInstrument(filename) {
 
   // Skip this repo's own extension/runtime code (e.g. src/register.js)
   const srcRoot = path
-    .join(PROJECT_ROOT, "src")
+    .join(PROJECT_ROOT, "packages", "evergreen-trace", "src")
     .split(path.sep)
     .join(path.posix.sep);
 

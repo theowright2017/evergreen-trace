@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
-const SRC_REGISTER = path.join(ROOT_DIR, "src", "register.js");
+const SRC_REGISTER = path.join(ROOT_DIR, "packages", "evergreen-trace", "src", "register.js");
 
 function clearRegisterFromCache() {
   delete require.cache[SRC_REGISTER];
